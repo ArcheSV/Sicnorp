@@ -1,6 +1,6 @@
 # Sicnorp
 
-The missing options for when someone calls you. LSPosed module.
+I don't fucking know why I did this
 
 ![Sicnorp and Paclonk on an incoming call](docs/llamada.png)
 
@@ -29,3 +29,7 @@ JDK 17 or newer and Android SDK 35:
 ```sh
 ./gradlew :app:assembleRelease
 ```
+
+## **Use of AI**
+
+Sicnorp and Panclock were made using Claude, as I wasn't originally planning to upload them to GitHub. However, due to popular demand, here they are. All future work on expanding device compatibility and adding more buttons from the same meme will be programmed by me.
