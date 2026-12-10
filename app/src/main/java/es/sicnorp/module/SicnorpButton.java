@@ -3,6 +3,7 @@ package es.sicnorp.module;
 import android.app.Activity;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.os.Handler;
 import android.os.Looper;
 import android.telecom.Call;
@@ -10,42 +11,42 @@ import android.util.TypedValue;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
 import de.robv.android.xposed.XposedBridge;
 
-/**
- * Los óvalos de Sicnorp y Paclonk que se pintan encima de la pantalla de llamada entrante.
- * La bolita de Sicnorp es también el destino al bajar el círculo de la barra.
- * Sigue el estilo plano de Material 3 del Teléfono de Google, en claro y en oscuro.
- */
+/** Sicnorp and Paclonk buttons drawn over the incoming call screen. */
 final class SicnorpButton {
 
     private static final long POLL_MS = 400;
-    // Gris de la pista de la barra Rechazar/Responder (medido en pantalla).
     private static final int TRACK_LIGHT = 0xFFDEE3EA;
     private static final int TRACK_DARK = 0xFF33373D;
-    // Colores "primary" de Material 3 de Google, para que case con la pantalla de llamada.
     private static final int BLUE_LIGHT = 0xFF0B57D0;
     private static final int BLUE_DARK = 0xFFA8C7FA;
     private static final int ON_BLUE_DARK = 0xFF062E6F;
     private static final int YELLOW_LIGHT = 0xFFFFD600;
     private static final int YELLOW_DARK = 0xFFFFE16D;
     private static final int ON_YELLOW = 0xFF3D2F00;
-    // El amarillo no se lee como texto sobre el gris claro.
+    // Yellow text is unreadable on the light track.
     private static final int YELLOW_LABEL_LIGHT = 0xFF755B00;
-    // Centro de la fila: debajo de la barra Rechazar/Responder.
+    private static final int TEXT_LIGHT = 0xFF1F1F1F;
+    private static final int TEXT_DARK = 0xFFE3E3E3;
     private static final float CENTER_X = 0.5f;
     private static final float CENTER_Y = 0.918f;
+    private static final String SICNORP_DESCRIPTION = "Sicnorp: ni coger ni colgar";
+    private static final String PACLONK_DESCRIPTION = "Paclonk: colgar y devolver la llamada";
 
     private final Activity activity;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable poll = this::refresh;
+    private final ViewTreeObserver.OnGlobalLayoutListener fitOnLayout = this::fitToScreen;
     private final SwipeDownGesture swipe;
-    private LinearLayout view;
+    private ViewGroup view;
     private CallPill sicnorp;
-    private boolean placed;
+    private boolean isRound;
+    private boolean hasSlider;
     private boolean wasRinging;
 
     SicnorpButton(Activity activity) {
@@ -53,13 +54,13 @@ final class SicnorpButton {
         this.swipe = new SwipeDownGesture(activity, this);
     }
 
-    /** Lo llama el hook de Activity.dispatchTouchEvent; true = el evento es nuestro. */
+    /** Returns true if the event must not reach the call app. */
     boolean dispatchTouch(MotionEvent event) {
-        return view != null && swipe.onTouch(event);
+        return hasSlider && view != null && swipe.onTouch(event);
     }
 
     boolean isShowing() {
-        return view != null && view.getVisibility() == View.VISIBLE && placed;
+        return view != null && view.getVisibility() == View.VISIBLE && view.getWidth() > 0;
     }
 
     boolean contains(float x, float y) {
@@ -103,9 +104,11 @@ final class SicnorpButton {
 
     void onDestroy() {
         handler.removeCallbacks(poll);
-        if (view != null && view.getParent() instanceof ViewGroup) {
-            ((ViewGroup) view.getParent()).removeView(view);
+        if (view == null) {
+            return;
         }
+        decor().getViewTreeObserver().removeOnGlobalLayoutListener(fitOnLayout);
+        decor().removeView(view);
         view = null;
     }
 
@@ -114,7 +117,7 @@ final class SicnorpButton {
         handler.postDelayed(poll, POLL_MS);
     }
 
-    /** El sondeo solo descubre llamadas nuevas; al contestar o colgar se llama aquí al momento. */
+    /** Polling only finds new calls; answering and declining must call this right away. */
     void updateVisibility() {
         if (view == null) {
             return;
@@ -131,12 +134,12 @@ final class SicnorpButton {
         }
         view.setVisibility(ringing ? View.VISIBLE : View.GONE);
         if (ringing) {
+            // Also requests a layout pass, which triggers fitToScreen().
             view.bringToFront();
-            placeIfNeeded();
         }
     }
 
-    // También se puede contestar desde fuera de la app, por ejemplo con unos auriculares.
+    // Calls can also be answered outside the app, for example from a headset.
     private void hideWhenAnswered(Call ringing) {
         ringing.registerCallback(new Call.Callback() {
             @Override
@@ -148,36 +151,73 @@ final class SicnorpButton {
     }
 
     private void attach() {
-        ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
-        view = buildView();
+        ViewGroup decor = decor();
+        view = buildPills();
         view.setVisibility(View.GONE);
         XposedBridge.log("Sicnorp: botón preparado en " + activity.getClass().getName());
-        decor.addView(view, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        decor.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (r - l != or - ol || b - t != ob - ot) {
-                placed = false;
-                placeIfNeeded();
-            }
-        });
+        decor.addView(view, wrapContent());
+        decor.getViewTreeObserver().addOnGlobalLayoutListener(fitOnLayout);
     }
 
-    private LinearLayout buildView() {
-        boolean dark = (activity.getResources().getConfiguration().uiMode
-                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    private void fitToScreen() {
+        if (!isShowing()) {
+            return;
+        }
+        CallScreen screen = CallScreen.read(decor(), view);
+        CallScreen.RoundPair answerButtons = screen.findAnswerButtons();
+        hasSlider = answerButtons == null && screen.hasLabelsOnBothSides();
+        if (answerButtons != null) {
+            placeRoundButtons(screen, answerButtons);
+        } else if (!isRound) {
+            placePills(screen);
+        }
+    }
+
+    private void placePills(CallScreen screen) {
+        int left = Math.round(CENTER_X * decor().getWidth() - view.getWidth() / 2f);
+        int top = Math.round(CENTER_Y * decor().getHeight() - view.getHeight() / 2f);
+        Rect wanted = new Rect(left, top, left + view.getWidth(), top + view.getHeight());
+        view.setX(left);
+        view.setY(screen.findFreeTop(wanted, dp(8)));
+    }
+
+    private void placeRoundButtons(CallScreen screen, CallScreen.RoundPair answerButtons) {
+        Rect left = answerButtons.left();
+        Rect right = answerButtons.right();
+        if (!isRound) {
+            decor().removeView(view);
+            view = buildRoundButtons(left.width(), screen.labelColorNear(left.top));
+            decor().addView(view, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            isRound = true;
+        }
+        int margin = dp(24);
+        int bottom = left.top - margin;
+        int height = view.getChildAt(0).getMeasuredHeight();
+        int top = screen.findFreeTop(new Rect(left.left, bottom - height, right.right, bottom), margin);
+        moveTo(view.getChildAt(0), left.centerX(), top);
+        moveTo(view.getChildAt(1), right.centerX(), top);
+    }
+
+    // Uses translation: changing margins would request a layout pass from inside another one.
+    private static void moveTo(View button, int centerX, int top) {
+        button.setX(centerX - button.getMeasuredWidth() / 2f);
+        button.setY(top);
+    }
+
+    private LinearLayout buildPills() {
+        boolean dark = isDark();
         int track = dark ? TRACK_DARK : TRACK_LIGHT;
 
-        sicnorp = new CallPill(activity, "Sicnorp",
-                dark ? new SicnorpIcon(BLUE_DARK, ON_BLUE_DARK) : new SicnorpIcon(BLUE_LIGHT, Color.WHITE),
+        sicnorp = new CallPill(activity, "Sicnorp", sicnorpIcon(),
                 track, dark ? BLUE_DARK : BLUE_LIGHT,
                 () -> Sicnorp.perform(activity, activity));
-        sicnorp.setContentDescription("Sicnorp: ni coger ni colgar");
+        sicnorp.setContentDescription(SICNORP_DESCRIPTION);
 
-        CallPill paclonk = new CallPill(activity, "Paclonk",
-                SicnorpIcon.facingUp(dark ? YELLOW_DARK : YELLOW_LIGHT, ON_YELLOW),
+        CallPill paclonk = new CallPill(activity, "Paclonk", paclonkIcon(),
                 track, dark ? YELLOW_DARK : YELLOW_LABEL_LIGHT,
                 () -> Paclonk.perform(activity));
-        paclonk.setContentDescription("Paclonk: colgar y devolver la llamada");
+        paclonk.setContentDescription(PACLONK_DESCRIPTION);
 
         LinearLayout row = new LinearLayout(activity);
         row.addView(sicnorp);
@@ -188,20 +228,39 @@ final class SicnorpButton {
         return row;
     }
 
-    private void placeIfNeeded() {
-        if (view == null || view.getVisibility() != View.VISIBLE) {
-            return;
-        }
-        View parent = (View) view.getParent();
-        if (placed || parent == null || parent.getWidth() == 0 || view.getWidth() == 0) {
-            if (!placed) {
-                view.post(this::placeIfNeeded);
-            }
-            return;
-        }
-        view.setX(CENTER_X * parent.getWidth() - view.getWidth() / 2f);
-        view.setY(CENTER_Y * parent.getHeight() - view.getHeight() / 2f);
-        placed = true;
+    private FrameLayout buildRoundButtons(int size, Integer nearbyLabelColor) {
+        int themeTextColor = isDark() ? TEXT_DARK : TEXT_LIGHT;
+        int textColor = nearbyLabelColor == null ? themeTextColor : nearbyLabelColor;
+        FrameLayout overlay = new FrameLayout(activity);
+        overlay.addView(new RoundCallButton(activity, "Sicnorp", SICNORP_DESCRIPTION, sicnorpIcon(),
+                size, textColor, () -> Sicnorp.perform(activity, activity)), wrapContent());
+        overlay.addView(new RoundCallButton(activity, "Paclonk", PACLONK_DESCRIPTION, paclonkIcon(),
+                size, textColor, () -> Paclonk.perform(activity)), wrapContent());
+        // Placed before its first layout pass, so it has to be measured by hand.
+        overlay.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        return overlay;
+    }
+
+    private SicnorpIcon sicnorpIcon() {
+        return isDark() ? new SicnorpIcon(BLUE_DARK, ON_BLUE_DARK) : new SicnorpIcon(BLUE_LIGHT, Color.WHITE);
+    }
+
+    private SicnorpIcon paclonkIcon() {
+        return SicnorpIcon.facingUp(isDark() ? YELLOW_DARK : YELLOW_LIGHT, ON_YELLOW);
+    }
+
+    private boolean isDark() {
+        return (activity.getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    private static FrameLayout.LayoutParams wrapContent() {
+        return new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+
+    private ViewGroup decor() {
+        return (ViewGroup) activity.getWindow().getDecorView();
     }
 
     private int dp(float value) {

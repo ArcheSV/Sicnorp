@@ -10,11 +10,7 @@ import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XposedBridge;
 import de.robv.android.xposed.XposedHelpers;
 
-/**
- * Cuarto botón en la notificación de llamada. Android corta la fila en tres al pintarla, así que
- * Paclonk viaja en los extras y se añade dentro de SystemUI, después del recorte. Con cuatro
- * no cabe el texto: los botones se quedan solo con icono y color.
- */
+/** Adds Paclonk as a fourth call button inside SystemUI, because Android cuts the row to three. */
 final class FourButtonRow {
 
     private static final String EXTRA_PACLONK = "es.sicnorp.module.PACLONK";
@@ -29,7 +25,7 @@ final class FourButtonRow {
 
     static void hookSystemUi() {
         try {
-            // Builder.getExtras() solo devuelve lo añadido al propio Builder, no lo que trae la notificación.
+            // Builder.getExtras() only returns what was added to the builder, not the notification's extras.
             Field built = Notification.Builder.class.getDeclaredField("mN");
             built.setAccessible(true);
             XposedHelpers.findAndHookMethod(Notification.Builder.class, "getEffectiveActions", new XC_MethodHook() {
@@ -48,7 +44,7 @@ final class FourButtonRow {
             });
             XposedBridge.log("Paclonk: cuarto botón listo en la interfaz del sistema");
         } catch (Throwable t) {
-            // Método interno de Android 16; en otra versión se queda la fila normal de tres.
+            // Internal Android 16 method; other versions keep the three-button row.
             XposedBridge.log("Paclonk: este Android no deja poner el cuarto botón: " + t);
         }
     }
@@ -69,7 +65,6 @@ final class FourButtonRow {
                     iconOnly((Notification.Action) read(button, "action")), read(button, "originalIndex"));
         }
 
-        // Todo construido: a partir de aquí nada puede fallar y dejar la fila a medias.
         for (int i = 0; i < shrunk.length; i++) {
             row.set(i, shrunk[i]);
         }

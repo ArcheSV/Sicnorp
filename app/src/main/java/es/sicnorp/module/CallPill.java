@@ -14,10 +14,7 @@ import android.view.animation.OvershootInterpolator;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/**
- * Un óvalo como el de Rechazar/Responder: la pista gris, una bolita de color dentro
- * y el nombre al lado. Tocarlo o llevar la bolita hasta la derecha lanza la acción.
- */
+/** Pill-shaped button: tapping it, or sliding its ball to the right, runs the action. */
 final class CallPill extends LinearLayout {
 
     private static final float COMMIT_FRACTION = 0.8f;
@@ -42,7 +39,7 @@ final class CallPill extends LinearLayout {
         setGravity(Gravity.CENTER_VERTICAL);
         int inset = dp(8);
         setPadding(inset, inset, dp(26), inset);
-        // La bolita crece al acercar el círculo; el hueco del borde le deja sitio.
+        // The ball grows past its bounds during the drag.
         setClipChildren(false);
         setClipToPadding(false);
 
@@ -54,7 +51,8 @@ final class CallPill extends LinearLayout {
         label = new TextView(context);
         label.setText(name);
         label.setTextColor(labelColor);
-        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        // dp, not sp: at the largest font size both pills would not fit in a row.
+        label.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
         label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         LayoutParams labelParams = new LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -62,7 +60,6 @@ final class CallPill extends LinearLayout {
         addView(label, labelParams);
     }
 
-    /** Centro de la bolita en reposo, en coordenadas del padre del óvalo. */
     float ballCenterX() {
         return getX() + ball.getLeft() + ball.getWidth() / 2f;
     }
@@ -137,7 +134,7 @@ final class CallPill extends LinearLayout {
                 .withEndAction(() -> {
                     pulse();
                     action.run();
-                    // La pantalla se va; se deja lista por si vuelve a salir.
+                    // The call screen can come back, so leave the pill ready.
                     postDelayed(this::resetSlide, RESET_DELAY_MS);
                 }).start();
     }

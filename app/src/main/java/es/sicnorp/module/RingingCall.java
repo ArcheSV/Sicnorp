@@ -7,7 +7,7 @@ import java.util.Collections;
 import java.util.Set;
 import java.util.WeakHashMap;
 
-/** La llamada entrante que está esperando respuesta, según el servicio de la app de llamadas. */
+/** The incoming call waiting for an answer. */
 final class RingingCall {
 
     private static final Set<Call> resolved =
@@ -16,12 +16,12 @@ final class RingingCall {
 
     private RingingCall() {}
 
-    /** Servicio por el que la app ve las llamadas en curso; null cuando no hay ninguna. */
+    /** {@code service} is null when there are no calls. */
     static void setCallService(InCallService service) {
         callService = service;
     }
 
-    /** Ya se ha contestado o rechazado, aunque Telecom tarde un momento en cambiarle el estado. */
+    /** Telecom takes a moment to update the state after answering or declining. */
     static void markResolved(Call call) {
         resolved.add(call);
     }

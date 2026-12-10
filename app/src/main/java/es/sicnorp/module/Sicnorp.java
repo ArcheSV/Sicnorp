@@ -10,11 +10,7 @@ import android.telephony.TelephonyManager;
 
 import de.robv.android.xposed.XposedBridge;
 
-/**
- * La acción en sí: ni contestar ni colgar. El móvil deja de sonar y vibrar,
- * la pantalla de llamada se va al fondo y la llamada sigue entrando hasta que
- * el otro se canse o salte el buzón.
- */
+/** Silences the call and hides its screen, but leaves it ringing for the caller. */
 final class Sicnorp {
 
     private static final long RESTORE_POLL_MS = 1000;
@@ -59,7 +55,7 @@ final class Sicnorp {
         muteRingUntilCallEnds(context);
     }
 
-    // Plan B: silenciar el canal de timbre y devolverlo a su estado cuando deje de sonar.
+    // Fallback when the call app lacks permission for silenceRinger().
     private static void muteRingUntilCallEnds(Context context) {
         if (ringMutedByUs) {
             return;

@@ -10,10 +10,7 @@ import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 
-/**
- * Una bolita de color con un teléfono dentro. Se dibuja a mano porque el código del
- * módulo corre dentro de la app de llamadas y no puede usar recursos propios.
- */
+/** Drawn by hand because the module runs inside the call app and can't use its own resources. */
 final class SicnorpIcon extends Drawable {
 
     private static final float VIEWPORT = 24f;
@@ -36,12 +33,11 @@ final class SicnorpIcon extends Drawable {
         this.iconRotation = iconRotation;
     }
 
-    /** El teléfono tumbado mirando hacia arriba, como el de Paclonk. */
     static SicnorpIcon facingUp(int circleColor, int iconColor) {
         return new SicnorpIcon(circleColor, iconColor, BALL_ICON_FRACTION, -45f);
     }
 
-    /** Solo el auricular, sin bolita: los iconos de acción de las notificaciones se tiñen de un color. */
+    /** No ball: notification action icons are tinted a single color. */
     static SicnorpIcon handsetOnly() {
         return new SicnorpIcon(Color.TRANSPARENT, Color.WHITE, 1f, 0f);
     }
@@ -50,7 +46,6 @@ final class SicnorpIcon extends Drawable {
         return new SicnorpIcon(Color.TRANSPARENT, Color.WHITE, 1f, -45f);
     }
 
-    // Auricular de teléfono en un lienzo de 24x24 (mismo trazo que el icono "call" de Material).
     private static Path buildHandset() {
         Path p = new Path();
         p.moveTo(6.62f, 10.79f);

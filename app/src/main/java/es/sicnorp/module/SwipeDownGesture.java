@@ -23,18 +23,15 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 
 /**
- * Deslizar el círculo de la barra Rechazar/Responder hacia abajo = sicnorp.
+ * Dragging the answer slider's thumb down to the Sicnorp ball.
  *
- * La barra es Compose dentro del Teléfono de Google y su código está ofuscado, así
- * que no se toca: al empezar un arrastre hacia abajo se cancela el gesto de la barra,
- * se tapa el círculo con el color de la pista y se mueve una copia exacta de él
- * (sacada de una captura de la ventana) hasta la bolita azul de debajo.
+ * The slider can't be moved from outside, so its gesture is canceled, the thumb is painted over
+ * with the track color, and a copy of it taken from a window capture follows the finger.
  */
 final class SwipeDownGesture {
 
     private enum State { IDLE, ARMED, CAPTURED }
 
-    // Zona donde puede empezar el gesto, en fracciones de la ventana.
     private static final float ZONE_HALF_WIDTH = 0.25f;
     private static final float ZONE_TOP = 0.60f;
     private static final float ZONE_BOTTOM = 0.95f;
@@ -61,7 +58,7 @@ final class SwipeDownGesture {
         this.slop = ViewConfiguration.get(activity).getScaledTouchSlop();
     }
 
-    /** Devuelve true si el evento es nuestro y la app no debe verlo. */
+    /** Returns true if the event must not reach the call app. */
     boolean onTouch(MotionEvent e) {
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
@@ -114,7 +111,7 @@ final class SwipeDownGesture {
         snapshot(w, h);
     }
 
-    // Captura solo la franja de la barra; llega en un frame, antes de que el dedo se haya movido lo bastante.
+    // Requested on touch down so that it is ready before the drag starts.
     private void snapshot(int w, int h) {
         int top = Math.round(h * ZONE_TOP);
         int bottom = Math.round(h * ZONE_BOTTOM);
@@ -127,7 +124,7 @@ final class SwipeDownGesture {
                 }
             }, main);
         } catch (IllegalArgumentException e) {
-            // Ventana sin superficie todavía: el gesto funciona igual, solo que sin la copia del círculo.
+            // No surface yet: the gesture still works, without the copy of the thumb.
         }
     }
 
@@ -135,7 +132,7 @@ final class SwipeDownGesture {
         float dx = e.getX() - downX;
         float dy = e.getY() - downY;
         if (Math.abs(dx) > slop * 1.5f && Math.abs(dx) > dy) {
-            state = State.IDLE; // Es el deslizamiento normal a los lados: no es asunto nuestro.
+            state = State.IDLE;
             return false;
         }
         if (dy < slop * 1.5f || dy < Math.abs(dx) * 1.6f) {
@@ -167,11 +164,9 @@ final class SwipeDownGesture {
     private void drag(float dy) {
         float pull = Math.max(0f, dy);
         float progress = pull / travel;
-        // Más allá de la bolita se frena, como una goma.
         float offset = pull <= travel ? pull : travel + (pull - travel) * 0.25f;
         if (ghost != null) {
             ghost.setTranslationY(offset);
-            // Mientras baja, se va desviando hacia la bolita, que no está en el centro.
             ghost.setTranslationX(Math.min(progress, 1f) * (button.ballCenterX() - thumb.exactCenterX()));
         }
         button.setPull(Math.min(progress, 1f));
@@ -214,7 +209,6 @@ final class SwipeDownGesture {
         int h = thumb.height();
         int localTop = thumb.top - bandTop;
 
-        // Hueco con la forma del círculo y el color de la pista justo al lado de su borde.
         GradientDrawable slot = new GradientDrawable();
         slot.setColor(trackColor(localTop + h / 2));
         slot.setCornerRadius(Math.min(w, h) / 2f);
@@ -233,7 +227,7 @@ final class SwipeDownGesture {
         });
         ghost.setClipToOutline(true);
         ghost.setElevation(dp(3));
-        // Posición por márgenes: la translationY queda libre para seguir al dedo.
+        // Placed with margins so that translationY is free to follow the finger.
         decor.addView(ghost, at(thumb.left, thumb.top, w, h));
         button.bringToFront();
     }
@@ -271,12 +265,7 @@ final class SwipeDownGesture {
         removeOverlay();
     }
 
-    // ---- Localizar el círculo de la barra en la captura ----
-
-    /**
-     * Toma el color de relleno dominante alrededor del dedo y recorre fila y columna
-     * hasta salirse de él. El hueco del icono verde del centro se salta.
-     */
+    /** Expands from the finger while the fill color continues, skipping the icon in the middle. */
     private Rect findThumb(Bitmap bmp, int x, int y) {
         if (x < 0 || y < 0 || x >= bmp.getWidth() || y >= bmp.getHeight()) {
             return null;

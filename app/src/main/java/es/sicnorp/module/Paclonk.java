@@ -12,11 +12,11 @@ import android.telecom.TelecomManager;
 
 import de.robv.android.xposed.XposedBridge;
 
-/** Devolver la pelota: cuelga la llamada entrante y, al segundo, llama tú a quien llamaba. */
+/** Declines the call and calls back. */
 final class Paclonk {
 
     private static final long CALL_BACK_DELAY_MS = 1000;
-    // Margen para que Telecom registre la llamada nueva; antes no hay pantalla que abrir.
+    // Telecom needs a moment to register the new call before its screen can be shown.
     private static final long SHOW_SCREEN_DELAY_MS = 500;
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -47,7 +47,7 @@ final class Paclonk {
 
     private static void callBack(Context context, Uri number, PhoneAccountHandle line) {
         TelecomManager telecom = context.getSystemService(TelecomManager.class);
-        // Si la línea de entrada no puede llamar, Telecom usaría otra (la SIM) sin avisar.
+        // If the original line can't call, Telecom would silently fall back to the SIM.
         if (number == null || !canCall(telecom, line, number.getScheme())) {
             XposedBridge.log("Paclonk: colgada, pero no se puede devolver la llamada (número oculto o línea no disponible)");
             return;
@@ -55,7 +55,7 @@ final class Paclonk {
         Bundle extras = new Bundle();
         extras.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, line);
         telecom.placeCall(number, extras);
-        // La pantalla se cerró al colgar y el Teléfono de Google no la reabre solo.
+        // Google Phone doesn't reopen the call screen by itself.
         MAIN.postDelayed(() -> telecom.showInCallScreen(false), SHOW_SCREEN_DELAY_MS);
         XposedBridge.log("Paclonk: devolviendo la llamada");
     }

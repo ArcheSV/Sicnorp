@@ -4,10 +4,10 @@ build/
 *.iml
 local.properties
 
-# Claves y binarios: los APK van en Releases
+# Keys and binaries: APKs go in Releases
 *.jks
 *.keystore
 *.apk
 
-# App de pruebas local
+# Local test app
 tester/
