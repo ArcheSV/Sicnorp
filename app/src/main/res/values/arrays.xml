@@ -6,6 +6,7 @@
         <item>com.android.incallui</item>
         <item>com.google.android.dialer</item>
         <item>com.android.dialer</item>
+        <item>com.samsung.android.incallui</item>
         <item>com.android.systemui</item>
     </string-array>
 </resources>

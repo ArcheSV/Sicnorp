@@ -26,9 +26,7 @@ import android.text.style.ForegroundColorSpan;
 import android.view.MotionEvent;
 
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
 import java.util.WeakHashMap;
 
 import de.robv.android.xposed.IXposedHookLoadPackage;
@@ -37,24 +35,9 @@ import de.robv.android.xposed.XposedBridge;
 import de.robv.android.xposed.XposedHelpers;
 import de.robv.android.xposed.callbacks.XC_LoadPackage;
 
-/**
- * Entrada del módulo. Dentro de la app que pinta las llamadas (InCallUI o Teléfono de Google):
- *  - pinta los botones Sicnorp y Paclonk sobre cualquier pantalla de llamada mientras suena;
- *  - añade las acciones "Sicnorp" y "Paclonk" a la notificación de llamada entrante
- *    (la que sale arriba cuando el móvil está desbloqueado).
- *
- * En SystemUI solo hace sitio al cuarto botón de esa notificación.
- *
- * Solo engancha clases del framework, así que no depende de los nombres
- * ofuscados de la app de llamadas de Xiaomi y sobrevive a sus actualizaciones.
- */
+/** Only hooks framework classes: call apps are obfuscated and change with every update. */
 public final class SicnorpHook implements IXposedHookLoadPackage {
 
-    // ROM china de HyperOS: InCallUI propia de Xiaomi. ROM global: Teléfono de Google.
-    private static final Set<String> CALL_APPS = new HashSet<>(Arrays.asList(
-            "com.android.incallui",
-            "com.google.android.dialer",
-            "com.android.dialer"));
     private static final String SYSTEM_UI = "com.android.systemui";
     private static final String ACTION_SICNORP = "es.sicnorp.module.ACTION_SICNORP";
     private static final String ACTION_PACLONK = "es.sicnorp.module.ACTION_PACLONK";
@@ -69,9 +52,6 @@ public final class SicnorpHook implements IXposedHookLoadPackage {
         }
         if (SYSTEM_UI.equals(lpparam.packageName)) {
             FourButtonRow.hookSystemUi();
-            return;
-        }
-        if (!CALL_APPS.contains(lpparam.packageName)) {
             return;
         }
         XposedBridge.log("Sicnorp: cargado en " + lpparam.processName);
@@ -135,7 +115,6 @@ public final class SicnorpHook implements IXposedHookLoadPackage {
         });
     }
 
-    // Para saber qué llamada suena, y enterarse en el acto de que se contesta o se rechaza.
     private static void hookCallService() {
         XposedHelpers.findAndHookMethod(InCallService.class, "onBind", Intent.class, new XC_MethodHook() {
             @Override
@@ -178,12 +157,12 @@ public final class SicnorpHook implements IXposedHookLoadPackage {
                 }
             }
         };
-        // El Teléfono de Google publica la llamada como notificación de su servicio en primer plano.
+        // Google Phone posts the call as its foreground service notification.
         XposedHelpers.findAndHookMethod(Service.class, "startForeground",
                 int.class, Notification.class, addAction);
         XposedHelpers.findAndHookMethod(Service.class, "startForeground",
                 int.class, Notification.class, int.class, addAction);
-        // notify() acaba en notifyAsUser(), pero las apps de sistema a veces llaman a este directamente.
+        // System apps may skip notify() and call notifyAsUser() directly.
         try {
             XposedHelpers.findAndHookMethod(NotificationManager.class, "notifyAsUser",
                     String.class, int.class, Notification.class, UserHandle.class, addAction);
@@ -200,7 +179,6 @@ public final class SicnorpHook implements IXposedHookLoadPackage {
         }
         Notification.Action[] old = notification.actions == null ? new Notification.Action[0] : notification.actions;
         Notification.Action[] actions = Arrays.copyOf(old, old.length + 1);
-        // En medio, entre colgar y coger, como en el meme.
         int middle = old.length / 2;
         System.arraycopy(old, middle, actions, middle + 1, old.length - middle);
         actions[middle] = callAction("Sicnorp", 0xFF0B57D0, SicnorpIcon.handsetOnly(), ACTION_SICNORP);
@@ -214,7 +192,7 @@ public final class SicnorpHook implements IXposedHookLoadPackage {
         if (!Notification.CATEGORY_CALL.equals(notification.category)) {
             return false;
         }
-        // Las notificaciones CallStyle dicen su tipo; las antiguas solo se distinguen por la pantalla completa.
+        // Without CallStyle, only the full-screen intent tells an incoming call apart.
         int callType = notification.extras.getInt(Notification.EXTRA_CALL_TYPE, 0);
         if (callType != 0) {
             return callType == Notification.CallStyle.CALL_TYPE_INCOMING;
@@ -223,9 +201,7 @@ public final class SicnorpHook implements IXposedHookLoadPackage {
     }
 
     private static Notification.Action callAction(String name, int color, SicnorpIcon icon, String broadcast) {
-        // En las notificaciones de llamada, un color de texto que cubre todo el título es el que
-        // Android usa para rellenar el botón (así salen el rojo y el verde). El texto lo pone
-        // él en blanco o negro según el contraste.
+        // Android fills a call button with the color of a span covering its whole title.
         SpannableString title = new SpannableString(name);
         title.setSpan(new ForegroundColorSpan(color), 0, title.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 
