@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sicnorp</string>
+    <string name="xposed_description">Añade la tercera opción a las llamadas entrantes: Sicnorp. Ni coges ni cuelgas: el móvil deja de sonar, la pantalla de llamada se va y la llamada se queda en el limbo.</string>
+    <string-array name="xposed_scope">
+        <item>com.android.incallui</item>
+        <item>com.google.android.dialer</item>
+        <item>com.android.dialer</item>
+        <item>com.android.systemui</item>
+    </string-array>
+</resources>

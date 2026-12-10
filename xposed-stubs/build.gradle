@@ -1,0 +1,3 @@
+// Solo firmas de la API de Xposed para compilar; LSPosed pone la implementación real.
+plugins { id 'java-library' }
+java { sourceCompatibility = JavaVersion.VERSION_11; targetCompatibility = JavaVersion.VERSION_11 }

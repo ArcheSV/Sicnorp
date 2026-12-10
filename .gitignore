@@ -1,0 +1,13 @@
+.gradle/
+build/
+.idea/
+*.iml
+local.properties
+
+# Claves y binarios: los APK van en Releases
+*.jks
+*.keystore
+*.apk
+
+# App de pruebas local
+tester/
