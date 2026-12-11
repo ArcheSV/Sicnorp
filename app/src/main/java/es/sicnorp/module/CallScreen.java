@@ -150,8 +150,9 @@ final class CallScreen {
             }
         }
         if (drawsSomething(view)) {
-            // Laid-out position, ignoring entry animations.
-            Rect bounds = new Rect(0, 0, view.getWidth(), view.getHeight());
+            // Laid-out position, ignoring entry animations. Centered one-line labels scroll their own text.
+            Rect bounds = new Rect();
+            view.getDrawingRect(bounds);
             decor.offsetDescendantRectToMyCoords(view, bounds);
             if (view instanceof ImageView && view.getBackground() == null) {
                 // ColorOS buttons have transparent padding, so only the image is visible.
