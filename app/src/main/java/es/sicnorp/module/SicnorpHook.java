@@ -28,6 +28,7 @@ import android.view.MotionEvent;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import de.robv.android.xposed.IXposedHookLoadPackage;
 import de.robv.android.xposed.XC_MethodHook;
@@ -42,12 +43,14 @@ public final class SicnorpHook implements IXposedHookLoadPackage {
     private static final String ACTION_SICNORP = "es.sicnorp.module.ACTION_SICNORP";
     private static final String ACTION_PACLONK = "es.sicnorp.module.ACTION_PACLONK";
 
+    private static final AtomicBoolean hooked = new AtomicBoolean();
     private static final Map<Activity, SicnorpButton> buttons = new WeakHashMap<>();
     private static Application app;
 
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) {
-        if (!lpparam.isFirstApplication) {
+        // SystemUI can report its own package twice in the same process, and the hooks would stack.
+        if (!lpparam.isFirstApplication || hooked.getAndSet(true)) {
             return;
         }
         if (SYSTEM_UI.equals(lpparam.packageName)) {
