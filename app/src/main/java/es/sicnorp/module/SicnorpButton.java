@@ -17,7 +17,6 @@ import android.widget.LinearLayout;
 
 import de.robv.android.xposed.XposedBridge;
 
-/** Sicnorp and Paclonk buttons drawn over the incoming call screen. */
 final class SicnorpButton {
 
     private static final long POLL_MS = 400;
@@ -117,7 +116,7 @@ final class SicnorpButton {
         handler.postDelayed(poll, POLL_MS);
     }
 
-    /** Polling only finds new calls; answering and declining must call this right away. */
+    /** Polling only finds new calls, so answering and declining must call this right away. */
     void updateVisibility() {
         if (view == null) {
             return;

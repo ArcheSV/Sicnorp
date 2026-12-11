@@ -6,7 +6,7 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Sicnorp"
 include ':app', ':xposed-stubs'
-// Local fake-call app for testing; not published.
+// Local fake-call app for testing, not published.
 if (file('tester').exists()) {
     include ':tester'
 }

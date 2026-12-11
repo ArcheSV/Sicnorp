@@ -12,7 +12,6 @@ import android.telecom.TelecomManager;
 
 import de.robv.android.xposed.XposedBridge;
 
-/** Declines the call and calls back. */
 final class Paclonk {
 
     private static final long CALL_BACK_DELAY_MS = 1000;

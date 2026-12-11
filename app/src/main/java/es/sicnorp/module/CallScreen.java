@@ -77,7 +77,7 @@ final class CallScreen {
         return false;
     }
 
-    /** Moves {@code wanted} up until nothing touches it; returns its original top if it never fits. */
+    /** Moves {@code wanted} up until nothing touches it, or returns its original top if it never fits. */
     int findFreeTop(Rect wanted, int margin) {
         Rect spot = new Rect(wanted);
         Element obstacle = findObstacle(spot, margin);
@@ -91,7 +91,7 @@ final class CallScreen {
         return spot.top;
     }
 
-    /** Nearest label color, which already contrasts with the background; null if unknown. */
+    /** Nearest label color, which already contrasts with the background, or null if unknown. */
     Integer labelColorNear(int y) {
         Element nearest = null;
         for (Element element : elements) {
@@ -132,7 +132,7 @@ final class CallScreen {
         if (view == ours || view.getVisibility() != View.VISIBLE || view.getAlpha() == 0f) {
             return;
         }
-        // Compose draws everything in one view; its elements are only exposed to accessibility.
+        // Compose draws everything in one view and only exposes its elements to accessibility.
         AccessibilityNodeProvider provider = view.getAccessibilityNodeProvider();
         if (provider != null && GET_CHILD_ID != null) {
             int[] windowOnScreen = new int[2];
@@ -173,7 +173,7 @@ final class CallScreen {
         }
         for (int i = 0; i < node.getChildCount(); i++) {
             int childId = virtualChildId(node, i);
-            // Real child views carry the host id and would recurse forever; collect() handles them.
+            // Real child views carry the host id and would recurse forever, and collect() already handles them.
             if (childId != AccessibilityNodeProvider.HOST_VIEW_ID) {
                 collectVirtual(provider, childId, windowOnScreen);
             }

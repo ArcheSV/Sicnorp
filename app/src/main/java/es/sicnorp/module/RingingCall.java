@@ -7,7 +7,6 @@ import java.util.Collections;
 import java.util.Set;
 import java.util.WeakHashMap;
 
-/** The incoming call waiting for an answer. */
 final class RingingCall {
 
     private static final Set<Call> resolved =

@@ -44,11 +44,12 @@ final class FourButtonRow {
             });
             XposedBridge.log("Paclonk: cuarto botón listo en la interfaz del sistema");
         } catch (Throwable t) {
-            // Internal Android 16 method; other versions keep the three-button row.
+            // Android 17 only, other versions keep the three-button row.
             XposedBridge.log("Paclonk: este Android no deja poner el cuarto botón: " + t);
         }
     }
 
+    // God please don't make me touch this again
     private static void addBeforeAnswer(Object actionButtons, Notification.Action paclonk)
             throws ReflectiveOperationException {
         @SuppressWarnings("unchecked")
