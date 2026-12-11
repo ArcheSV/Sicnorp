@@ -153,6 +153,11 @@ final class CallScreen {
             // Laid-out position, ignoring entry animations.
             Rect bounds = new Rect(0, 0, view.getWidth(), view.getHeight());
             decor.offsetDescendantRectToMyCoords(view, bounds);
+            if (view instanceof ImageView && view.getBackground() == null) {
+                // ColorOS buttons have transparent padding, so only the image is visible.
+                bounds.set(bounds.left + view.getPaddingLeft(), bounds.top + view.getPaddingTop(),
+                        bounds.right - view.getPaddingRight(), bounds.bottom - view.getPaddingBottom());
+            }
             if (view instanceof TextView text && text.length() > 0 && !text.isClickable()) {
                 add(new Element(bounds, true, text.getCurrentTextColor()));
             } else {
